@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Hold (Pause) Subscription — Flow</title>
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --fg: #0f172a;
+            --muted: #475569;
+            --card: #ffffff;
+            --border: #e2e8f0;
+            --screen: #cfe6ff;
+            --api: #fed7aa;
+            --decision: #fef08a;
+            --action: #bbf7d0;
+            --terminal: #e9d5ff;
+            --error: #fecaca;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            line-height: 1.5;
+            padding: 32px 16px 64px;
+        }
+        .wrap { max-width: 1280px; margin: 0 auto; }
+        h1 { margin: 0 0 8px; font-size: 28px; }
+        h2 { margin: 32px 0 12px; font-size: 20px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+        p, li { color: var(--muted); }
+        a.back { color: #3b82f6; text-decoration: none; font-size: 13px; }
+        a.back:hover { text-decoration: underline; }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            margin: 16px 0;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+        .legend { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+        .legend span {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 13px;
+            color: var(--fg);
+        }
+        .legend .swatch {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            border: 1px solid rgba(15, 23, 42, 0.2);
+        }
+        .legend .screen   { background: var(--screen); }
+        .legend .api      { background: var(--api); }
+        .legend .decision { background: var(--decision); }
+        .legend .action   { background: var(--action); }
+        .legend .terminal { background: var(--terminal); }
+        .legend .error    { background: var(--error); }
+        code {
+            background: #f1f5f9;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+        .mermaid { background: var(--card); border-radius: 12px; padding: 16px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <a class="back" href="index.html">&larr; All flows</a>
+    <h1>Hold (Pause) Subscription — Flow</h1>
+    <p>
+        The user can pause one or more billing cycles and later un-hold any cycle that
+        hasn't started yet. The flow lives on <code>HoldScreen</code> and
+        <code>HoldSummaryScreen</code>; an <code>UnHoldBottomSheet</code> handles single and
+        bulk cancellation of scheduled holds.
+    </p>
+
+    <div class="card">
+        <strong>Two billing cycles behave differently</strong>
+        <ul>
+            <li><strong>Fortnightly</strong> — held cycle isn't charged; the year stays at 26 cycles, so usable cycles drop.</li>
+            <li><strong>Annual</strong> — held cycles are carried forward, extending the year up to 27 or 28 cycles so all 26 paid cycles stay usable. May shift the current period.</li>
+        </ul>
+    </div>
+
+    <div class="card">
+        <strong>Legend</strong>
+        <div class="legend">
+            <span><span class="swatch screen"></span>Screen / UI surface</span>
+            <span><span class="swatch decision"></span>Decision</span>
+            <span><span class="swatch action"></span>State / event action</span>
+            <span><span class="swatch api"></span>API call</span>
+            <span><span class="swatch terminal"></span>Terminal state</span>
+            <span><span class="swatch error"></span>Back-out / dismiss</span>
+        </div>
+    </div>
+
+    <h2>Place a hold</h2>
+    <div class="mermaid">
+%%{init: {"flowchart": {"curve": "linear", "htmlLabels": true}} }%%
+flowchart TD
+    Current["Current Plan screen"]:::screen
+    TapHold(["Tap Hold Membership"]):::action
+    HoldScreen["HoldScreen<br/>cycle grid · period sections"]:::screen
+
+    Pick(["Pick one or more available cycles"]):::action
+
+    QuotaCheck{"Selection within<br/>per-period quota?"}:::decision
+    QuotaErr["Inline error<br/>'Limit reached for this period'"]:::error
+
+    Next(["Tap Next"]):::action
+    ConflictCheck{"Conflicts with<br/>existing scheduled holds?"}:::decision
+    ConflictSheet["UnHoldBottomSheet<br/>shows conflicting cycles"]:::screen
+    ConfirmUnhold(["Confirm Un-hold Now"]):::action
+    CancelConflicts[/"DELETE pause for each<br/>conflicting pauseId"/]:::api
+
+    Summary["HoldSummaryScreen<br/>cycles · reason · payment · note"]:::screen
+    EditReason(["Pick a hold reason"]):::action
+    Submit(["Tap Confirm Hold"]):::action
+
+    PostHold[/"POST subscription/pause<br/>cycles · reason"/]:::api
+    Success["Holds scheduled<br/>return to HoldScreen<br/>show 'Hold scheduled successfully'"]:::terminal
+    ErrorOut["Error — show message"]:::error
+
+    Current --> TapHold --> HoldScreen
+    HoldScreen --> Pick --> QuotaCheck
+    QuotaCheck -->|No| QuotaErr
+    QuotaErr -.->|adjust selection| Pick
+    QuotaCheck -->|Yes| Next --> ConflictCheck
+
+    ConflictCheck -->|Yes| ConflictSheet
+    ConflictSheet --> ConfirmUnhold --> CancelConflicts --> Summary
+    ConflictCheck -->|No| Summary
+
+    Summary --> EditReason --> Submit --> PostHold
+    PostHold --> Success
+    PostHold -.->|failure| ErrorOut
+
+    classDef screen   fill:#cfe6ff,stroke:#3b82f6,color:#0f172a;
+    classDef api      fill:#fed7aa,stroke:#ea580c,color:#0f172a;
+    classDef decision fill:#fef08a,stroke:#ca8a04,color:#0f172a;
+    classDef action   fill:#bbf7d0,stroke:#16a34a,color:#0f172a;
+    classDef terminal fill:#e9d5ff,stroke:#7c3aed,color:#0f172a;
+    classDef error    fill:#fecaca,stroke:#dc2626,color:#0f172a;
+    </div>
+
+    <h2>Un-hold a scheduled cycle</h2>
+    <div class="mermaid">
+%%{init: {"flowchart": {"curve": "linear", "htmlLabels": true}} }%%
+flowchart TD
+    HoldScreen2["HoldScreen<br/>scheduled cycle card"]:::screen
+    TapX(["Tap the X on a scheduled cycle"]):::action
+    AskConfirm["CancelBookingDialog<br/>'Are you sure?'"]:::screen
+    PickNo(["No — dismiss"]):::error
+    PickYes(["Yes, remove"]):::action
+
+    ActiveCheck{"Active bookings<br/>inside this cycle?"}:::decision
+    ActiveDialog["Active-booking dialog<br/>'You have active bookings'"]:::screen
+    ConfirmActive(["Yes — release bookings"]):::action
+
+    PostUnhold[/"DELETE subscription/pause<br/>by pauseId"/]:::api
+    SuccessU["Cycle removed from schedule<br/>HoldScreen refreshes"]:::terminal
+    ErrU["Error — show message"]:::error
+
+    HoldScreen2 --> TapX --> AskConfirm
+    AskConfirm --> PickNo
+    AskConfirm --> PickYes --> ActiveCheck
+
+    ActiveCheck -->|Yes| ActiveDialog --> ConfirmActive --> PostUnhold
+    ActiveCheck -->|No| PostUnhold
+
+    PostUnhold --> SuccessU
+    PostUnhold -.->|failure| ErrU
+
+    classDef screen   fill:#cfe6ff,stroke:#3b82f6,color:#0f172a;
+    classDef api      fill:#fed7aa,stroke:#ea580c,color:#0f172a;
+    classDef decision fill:#fef08a,stroke:#ca8a04,color:#0f172a;
+    classDef action   fill:#bbf7d0,stroke:#16a34a,color:#0f172a;
+    classDef terminal fill:#e9d5ff,stroke:#7c3aed,color:#0f172a;
+    classDef error    fill:#fecaca,stroke:#dc2626,color:#0f172a;
+    </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+    mermaid.initialize({
+        startOnLoad: true,
+        theme: 'base',
+        themeVariables: {
+            primaryColor: '#cfe6ff',
+            primaryTextColor: '#0f172a',
+            primaryBorderColor: '#3b82f6',
+            lineColor: '#475569',
+            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+            fontSize: '12px'
+        },
+        flowchart: { htmlLabels: true, curve: 'linear' }
+    });
+</script>
+</body>
+</html>

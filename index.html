@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Subscription Flows — cc-android-app</title>
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --fg: #0f172a;
+            --muted: #475569;
+            --card: #ffffff;
+            --border: #e2e8f0;
+            --accent: #3b82f6;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            line-height: 1.5;
+            padding: 48px 16px 64px;
+        }
+        .wrap { max-width: 960px; margin: 0 auto; }
+        header { margin-bottom: 32px; }
+        h1 { margin: 0 0 8px; font-size: 32px; }
+        header p { color: var(--muted); margin: 0; font-size: 15px; max-width: 640px; }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+            margin-top: 24px;
+        }
+        a.card {
+            display: block;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 20px 20px 18px;
+            text-decoration: none;
+            color: var(--fg);
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+            transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
+        }
+        a.card:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+            border-color: var(--accent);
+        }
+        a.card h2 {
+            margin: 0 0 6px;
+            font-size: 18px;
+            color: var(--fg);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        a.card h2 .arrow {
+            color: var(--accent);
+            font-weight: 400;
+            font-size: 18px;
+            transition: transform 120ms ease;
+        }
+        a.card:hover h2 .arrow { transform: translateX(2px); }
+        a.card p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 14px;
+        }
+        a.card .tag {
+            display: inline-block;
+            margin-top: 12px;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--accent);
+            background: #dbeafe;
+            padding: 3px 8px;
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header>
+        <h1>Subscription Flows</h1>
+        <p>
+            Interactive flow diagrams for the subscription features in cc-android-app.
+        </p>
+    </header>
+
+    <div class="grid">
+        <a class="card" href="change-plan-flow.html">
+            <h2>Change Plan <span class="arrow">&rarr;</span></h2>
+            <p>Upgrade / downgrade between Standard, Premium, Family, Off Peak, and Night Owl. Covers the two-option Standard → Premium model, the immediate Night Owl → Off Peak case, family member onboarding, and the playing-member picker.</p>
+            <span class="tag">Plan change</span>
+        </a>
+
+        <a class="card" href="cancel-membership-flow.html">
+            <h2>Cancel Membership <span class="arrow">&rarr;</span></h2>
+            <p>Cancel from the Current Plan screen. When a hold is scheduled, the user picks whether to cancel the hold immediately or keep it and let the notice period start after. Maps to the three API call shapes (no body / cancelScheduledHolds true / false).</p>
+            <span class="tag">Cancel · Hold-aware</span>
+        </a>
+
+        <a class="card" href="hold-feature-flow.html">
+            <h2>Hold (Pause) Subscription <span class="arrow">&rarr;</span></h2>
+            <p>Place a hold on one or more billing cycles and later un-hold any cycle that hasn't started. Two diagrams: the place-hold flow (HoldScreen → HoldSummaryScreen → submit) and the un-hold flow (single or bulk via UnHoldBottomSheet).</p>
+            <span class="tag">Hold · Un-hold</span>
+        </a>
+    </div>
+
+</div>
+</body>
+</html>

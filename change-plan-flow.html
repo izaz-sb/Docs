@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Plan Change — Upgrade / Downgrade Flow</title>
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --fg: #0f172a;
+            --muted: #475569;
+            --card: #ffffff;
+            --border: #e2e8f0;
+            --screen: #cfe6ff;
+            --api: #fed7aa;
+            --decision: #fef08a;
+            --action: #bbf7d0;
+            --terminal: #e9d5ff;
+            --error: #fecaca;
+            --note: #fde68a;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            line-height: 1.5;
+            padding: 32px 16px 64px;
+        }
+        .wrap { max-width: 1280px; margin: 0 auto; }
+        h1 { margin: 0 0 8px; font-size: 28px; }
+        h2 { margin: 32px 0 12px; font-size: 20px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+        h3 { margin: 20px 0 8px; font-size: 16px; }
+        p, li { color: var(--muted); }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            margin: 16px 0;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+        .legend { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+        .legend span {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 13px;
+            color: var(--fg);
+        }
+        .legend .swatch {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            border: 1px solid rgba(15, 23, 42, 0.2);
+        }
+        .legend .screen   { background: var(--screen); }
+        .legend .api      { background: var(--api); }
+        .legend .decision { background: var(--decision); }
+        .legend .action   { background: var(--action); }
+        .legend .terminal { background: var(--terminal); }
+        .legend .error    { background: var(--error); }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+        th, td {
+            text-align: left;
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: top;
+        }
+        th { background: #f1f5f9; font-weight: 600; }
+        code {
+            background: #f1f5f9;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+        .mermaid { background: var(--card); border-radius: 12px; padding: 16px; overflow-x: auto; }
+        .pill {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            background: #dbeafe;
+            color: #1e3a8a;
+        }
+        .pill.imm { background: #bbf7d0; color: #14532d; }
+        .pill.sched { background: #fde68a; color: #78350f; }
+        .pill.note { background: #fee2e2; color: #7f1d1d; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <a class="back" href="index.html" style="color:#3b82f6;text-decoration:none;font-size:13px;">&larr; All flows</a>
+    <h1>Plan Change — Upgrade / Downgrade Flow</h1>
+    <p>
+        End-to-end view of every plan-change path (no buy flow). Covers screen routing, the
+        two-option Standard&nbsp;→&nbsp;Premium logic, the immediate Night&nbsp;Owl&nbsp;→&nbsp;Off&nbsp;Peak case,
+        the family member onboarding screen, and the family-leave playing-member picker.
+    </p>
+
+    <div class="card">
+        <strong>Legend</strong>
+        <div class="legend">
+            <span><span class="swatch screen"></span>Screen</span>
+            <span><span class="swatch api"></span>API call</span>
+            <span><span class="swatch decision"></span>Decision</span>
+            <span><span class="swatch action"></span>VM / state action</span>
+            <span><span class="swatch terminal"></span>Terminal state</span>
+            <span><span class="swatch error"></span>Error / abort</span>
+        </div>
+        <p style="margin-top:12px;font-size:13px;">
+            <span class="pill imm">Immediate</span> = activates now and may be charged today.
+            <span class="pill sched">Scheduled</span> = activates from the next billing cycle.
+            <span class="pill note">Note</span> = behaviour explicitly defined by the spec.
+        </p>
+        <div style="margin-top:12px;">
+            <strong style="font-size:13px;">Plan abbreviations</strong>
+            <table style="margin-top:6px;">
+                <tbody>
+                    <tr><td><code>S</code></td><td>Standard</td></tr>
+                    <tr><td><code>P</code></td><td>Premium</td></tr>
+                    <tr><td><code>F</code></td><td>Family</td></tr>
+                    <tr><td><code>OP</code></td><td>Off Peak</td></tr>
+                    <tr><td><code>NO</code></td><td>Night Owl</td></tr>
+                </tbody>
+            </table>
+            <p style="margin-top:8px;font-size:13px;">
+                Combinations used in the diagram, e.g.&nbsp;
+                <code>S → P</code> = Standard → Premium,
+                <code>NO → OP</code> = Night Owl → Off Peak,
+                <code>S → F</code> = Standard → Family,
+                <code>F → P</code> = Family → Premium,
+                <code>P ↔ S</code> = Premium ↔ Standard (either direction).
+                Flag names follow the same shorthand —
+                <code>isStdToPrem</code> = "is Standard to Premium",
+                <code>isNoToOp</code> = "is Night Owl to Off Peak".
+            </p>
+        </div>
+    </div>
+
+    <h2>Plan change flow</h2>
+    <p>
+        End-to-end view of every plan-change path. The user picks a new plan, the screen shows a version
+        of the confirmation page that fits the change, the user taps Confirm, the server is asked, and
+        the user lands back on their current plan page (with a banner if it was scheduled for later).
+    </p>
+    <div class="mermaid">
+flowchart TD
+    Cur[Current plan page]:::screen
+    SubList[Plan list — pick new plan and billing cycle]:::screen
+    Kind{What kind of change is it?}:::decision
+
+    Within{More than 24h<br/>to next billing?}:::decision
+
+    AddMem["Add family members<br/>how many (2 / 3 / 4)<br/>+ name (required)<br/>+ email (optional)"]:::screen
+    PickMem["Pick one family member<br/>who continues on the new plan"]:::screen
+
+    TwoOpt["Confirmation screen<br/>— Standard → Premium, more than 24h<br/>User picks: Now or Next cycle"]:::screen
+    Forced["Confirmation screen<br/>— Standard → Premium, within 24h<br/>Forced to next cycle, no choice"]:::screen
+    Imm["Confirmation screen<br/>— Night Owl → Off Peak<br/>Happens right away, no choice"]:::screen
+    NextCycle["Confirmation screen<br/>— other change types<br/>Happens at next cycle, no choice"]:::screen
+
+    Pending{Already has a<br/>scheduled change?}:::decision
+    Popup["Popup: 'You already have a scheduled change.<br/>Replace it or Cancel?'"]:::screen
+    Back([Go back]):::error
+    Confirm([User taps Confirm]):::action
+    Send[/Send change request to server/]:::api
+    JoinedFam{Individual → Family?}:::decision
+
+    SuccessFam["Plan change done.<br/>New family members show as 'induction pending'<br/>until staff completes their induction."]:::terminal
+    Success["Plan change done."]:::terminal
+    Err[Show an error<br/>plan stays unchanged]:::error
+    Logout[Session expired — log the user out]:::error
+
+    Cur -->|tap Change Plan| SubList
+    SubList --> Kind
+
+    Kind -->|Standard → Premium| Within
+    Within -->|Yes| TwoOpt
+    Within -->|No| Forced
+
+    Kind -->|Night Owl → Off Peak| Imm
+
+    Kind -->|"Other change between regular plans<br/>(e.g. P → S, S → OP, NO → P …)"| NextCycle
+
+    Kind -->|"Joining Family<br/>(S / P / OP / NO → Family)"| AddMem --> NextCycle
+    Kind -->|"Leaving Family<br/>(Family → S / P / OP / NO)"| PickMem --> NextCycle
+
+    TwoOpt --> Pending
+    Forced --> Pending
+    Imm --> Pending
+    NextCycle --> Pending
+
+    Pending -->|Yes| Popup
+    Popup -->|Cancel| Back
+    Popup -->|Replace it| Confirm
+    Pending -->|No| Confirm
+
+    Confirm --> Send
+    Send -->|success| JoinedFam
+    Send -->|something went wrong| Err
+    Send -->|session expired| Logout
+    JoinedFam -->|Yes| SuccessFam
+    JoinedFam -->|No| Success
+
+    classDef screen fill:#cfe6ff,stroke:#3b82f6,color:#0f172a;
+    classDef api fill:#fed7aa,stroke:#ea580c,color:#0f172a;
+    classDef decision fill:#fef08a,stroke:#ca8a04,color:#0f172a;
+    classDef action fill:#bbf7d0,stroke:#16a34a,color:#0f172a;
+    classDef terminal fill:#e9d5ff,stroke:#7c3aed,color:#0f172a;
+    classDef error fill:#fecaca,stroke:#dc2626,color:#0f172a;
+    </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+    mermaid.initialize({
+        startOnLoad: true,
+        theme: 'base',
+        themeVariables: {
+            primaryColor: '#cfe6ff',
+            primaryTextColor: '#0f172a',
+            primaryBorderColor: '#3b82f6',
+            lineColor: '#475569',
+            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
+        },
+        flowchart: { htmlLabels: true, curve: 'basis' }
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Cancel Membership — Hold-Aware Flow</title>
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --fg: #0f172a;
+            --muted: #475569;
+            --card: #ffffff;
+            --border: #e2e8f0;
+            --screen: #cfe6ff;
+            --api: #fed7aa;
+            --decision: #fef08a;
+            --action: #bbf7d0;
+            --terminal: #e9d5ff;
+            --error: #fecaca;
+
+            --green-500: #2e8b57;
+            --green-700: #1f6b41;
+            --orange-500: #e5743e;
+            --blue-500:  #2e6fe0;
+            --purple-500:#7a4dc2;
+            --red-500:   #d9434b;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            line-height: 1.5;
+            padding: 32px 16px 64px;
+        }
+        .wrap { max-width: 1280px; margin: 0 auto; }
+        h1 { margin: 0 0 8px; font-size: 28px; }
+        h2 { margin: 32px 0 12px; font-size: 20px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+        p, li { color: var(--muted); }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            margin: 16px 0;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+        .card h3 {
+            margin: 0 0 10px;
+            font-size: 15px;
+            color: var(--fg);
+            letter-spacing: .02em;
+        }
+        .legend { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+        .legend span {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 13px;
+            color: var(--fg);
+        }
+        .legend .swatch {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            border: 1px solid rgba(15, 23, 42, 0.2);
+        }
+        .legend .screen   { background: var(--screen); }
+        .legend .api      { background: var(--api); }
+        .legend .decision { background: var(--decision); }
+        .legend .action   { background: var(--action); }
+        .legend .terminal { background: var(--terminal); }
+        .legend .error    { background: var(--error); }
+        code {
+            background: #f1f5f9;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+        .mermaid { background: var(--card); border-radius: 12px; padding: 16px; overflow-x: auto; }
+
+        /* Rules list */
+        .rules { margin: 0; padding: 0; list-style: none; }
+        .rules li {
+            display: flex; gap: 10px;
+            margin: 8px 0;
+            font-size: 14px;
+            line-height: 1.5;
+            color: var(--fg);
+        }
+        .rules li::before {
+            content: "✓";
+            color: var(--green-500);
+            font-weight: 700;
+            flex-shrink: 0;
+            width: 16px;
+            text-align: center;
+        }
+        .rules li.info::before {
+            content: "i";
+            color: var(--blue-500);
+            font-style: italic;
+        }
+
+        /* Cycle timeline examples */
+        .examples {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+        .example-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+        .example-card h3 {
+            margin: 0 0 12px;
+            font-size: 14px;
+            color: var(--fg);
+            background: #eaf2ff;
+            padding: 6px 10px;
+            border-radius: 6px;
+            text-align: center;
+        }
+        .sub {
+            font-size: 12px;
+            font-weight: 600;
+            color: #1f4fbf;
+            margin: 12px 0 8px;
+        }
+        .timeline {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 4px;
+            margin: 4px 0 8px;
+            flex-wrap: nowrap;
+        }
+        .cyc {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            flex: 1;
+            min-width: 0;
+        }
+        .cyc .ball {
+            width: 26px; height: 26px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-size: 11px;
+            font-weight: 700;
+            border: 2px solid #fff;
+            box-shadow: 0 0 0 2px currentColor;
+        }
+        .cyc .ball.current { background: var(--green-500); color: var(--green-500); }
+        .cyc .ball.active  { background: var(--green-500); color: var(--green-500); }
+        .cyc .ball.hold    { background: var(--orange-500); color: var(--orange-500); }
+        .cyc .ball.notice  { background: var(--blue-500); color: var(--blue-500); }
+        .cyc .ball.ends    { background: var(--purple-500); color: var(--purple-500); }
+        .cyc .ball.ignored {
+            background: #fff;
+            color: var(--red-500);
+            border: 2px dashed var(--red-500);
+            box-shadow: none;
+        }
+        .cyc .ball.ignored::after {
+            content: "✕";
+            color: var(--red-500);
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .cyc .lbl {
+            font-size: 10.5px;
+            text-align: center;
+            color: var(--muted);
+            line-height: 1.2;
+            font-weight: 500;
+        }
+        .cyc .lbl small {
+            display: block;
+            color: var(--red-500);
+            font-weight: 600;
+            font-size: 10px;
+        }
+        .conn {
+            flex-shrink: 0;
+            width: 22px;
+            height: 2px;
+            background: #cbd5e1;
+            margin-top: 13px;
+        }
+        .note {
+            font-size: 12px;
+            color: var(--muted);
+            text-align: center;
+            margin: 4px 0 12px;
+            line-height: 1.5;
+        }
+        .note.highlight {
+            background: #f3e8ff;
+            color: #5a36a0;
+            padding: 8px 10px;
+            border-radius: 8px;
+            border-left: 3px solid var(--purple-500);
+            text-align: left;
+        }
+        .divider {
+            border: none;
+            border-top: 1px dashed #cbd5e1;
+            margin: 8px 0;
+        }
+
+        .important {
+            margin-top: 24px;
+            background: #eaf2ff;
+            border: 1.5px solid var(--blue-500);
+            border-radius: 12px;
+            padding: 12px 18px;
+            text-align: center;
+            color: #14264a;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        @media (max-width: 900px) {
+            .examples { grid-template-columns: 1fr; }
+            .timeline { flex-wrap: wrap; }
+            .conn { display: none; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <a class="back" href="index.html" style="color:#3b82f6;text-decoration:none;font-size:13px;">&larr; All flows</a>
+    <h1>Cancel Membership — Hold-Aware Flow</h1>
+    <p>
+        Flow for cancelling the membership from the Current Plan screen. A 14-day notice
+        period (= 1 billing cycle) is mandatory and always runs in the first
+        <em>active</em> cycle — never during a held cycle. When the user has scheduled
+        holds, they pick how those holds should be handled before cancellation proceeds.
+    </p>
+
+    <div class="card">
+        <strong>The three popup options (when holds exist)</strong>
+        <ul>
+            <li><strong>Keep Holds (Cancel After Holds)</strong> — holds run as scheduled; the notice period takes the first active cycle after the current one. Any holds that fall after the notice cycle are <em>not considered</em>.</li>
+            <li><strong>Cancel &amp; Remove Holds (Faster Cancellation)</strong> — all scheduled holds are removed; the notice period runs in the next cycle and membership ends after it.</li>
+            <li><strong>Go Back</strong> — return to the bottom sheet; no changes made.</li>
+        </ul>
+        <p style="margin: 4px 0 0; font-size: 13px;">
+            <strong>API:</strong> <code>POST subscription/cancel</code>. No body when there are no scheduled holds.
+            With holds: <code>{ "cancelScheduledHolds": true }</code> (remove) or
+            <code>{ "cancelScheduledHolds": false }</code> (keep). Missing the flag while holds
+            exist returns an error.
+        </p>
+    </div>
+
+    <div class="card">
+        <strong>Legend</strong>
+        <div class="legend">
+            <span><span class="swatch screen"></span>Screen / UI surface</span>
+            <span><span class="swatch decision"></span>Decision</span>
+            <span><span class="swatch action"></span>State / event action</span>
+            <span><span class="swatch api"></span>API call</span>
+            <span><span class="swatch terminal"></span>Terminal state</span>
+            <span><span class="swatch error"></span>Back-out / dismiss</span>
+        </div>
+    </div>
+
+    <h2>Flow</h2>
+    <div class="mermaid">
+%%{init: {"flowchart": {"curve": "linear", "htmlLabels": true}} }%%
+flowchart TD
+    CurrentPlan["Current Plan screen"]:::screen
+    TapCancel(["Tap Cancel Membership"]):::action
+    BottomSheet["Cancel bottom sheet<br/>Continue · Keep Membership"]:::screen
+
+    Keep(["Keep Membership — dismiss"]):::error
+    Continue(["Continue to Cancel"]):::action
+
+    HoldCheck{"Any scheduled hold?"}:::decision
+
+    ChoiceDialog["Popup with options<br/>(holds summary &amp; impact)"]:::screen
+    OptKeep(["Option 1 — Keep Holds<br/>(Cancel After Holds)"]):::action
+    OptRemove(["Option 2 — Cancel &amp; Remove Holds<br/>(Faster Cancellation)"]):::action
+    OptGoBack(["Option 3 — Go Back<br/>(Do not cancel)"]):::error
+
+    Confirmation["Cancel confirmation screen"]:::screen
+    EndMembership(["Tap End Membership"]):::action
+
+    PostNoHold[/"POST subscription/cancel<br/>no body"/]:::api
+    PostRemove[/"POST subscription/cancel<br/>cancelScheduledHolds: true"/]:::api
+    PostKeep[/"POST subscription/cancel<br/>cancelScheduledHolds: false"/]:::api
+
+    ResultNoHold["Notice period in next cycle<br/>(14 days) then membership ends"]:::terminal
+    ResultRemove["Holds removed now<br/>Notice in next cycle (14 days)<br/>then membership ends"]:::terminal
+    ResultKeep["Holds run as scheduled<br/>Notice takes the first active cycle<br/>Later holds are not considered<br/>then membership ends"]:::terminal
+
+    ErrorOut["Error — missing flag<br/>or Unauthorized"]:::error
+
+    CurrentPlan --> TapCancel --> BottomSheet
+    BottomSheet --> Keep
+    BottomSheet --> Continue --> HoldCheck
+
+    HoldCheck -->|No| Confirmation
+    HoldCheck -->|Yes| ChoiceDialog
+
+    ChoiceDialog --> OptKeep --> Confirmation
+    ChoiceDialog --> OptRemove --> Confirmation
+    ChoiceDialog --> OptGoBack
+    OptGoBack -.->|return to sheet| BottomSheet
+
+    Confirmation --> EndMembership
+
+    EndMembership -->|no hold path| PostNoHold
+    EndMembership -->|remove holds path| PostRemove
+    EndMembership -->|keep holds path| PostKeep
+
+    PostNoHold --> ResultNoHold
+    PostRemove --> ResultRemove
+    PostKeep --> ResultKeep
+
+    PostNoHold -.->|failure| ErrorOut
+    PostRemove -.->|failure| ErrorOut
+    PostKeep -.->|failure| ErrorOut
+
+    classDef screen   fill:#cfe6ff,stroke:#3b82f6,color:#0f172a;
+    classDef api      fill:#fed7aa,stroke:#ea580c,color:#0f172a;
+    classDef decision fill:#fef08a,stroke:#ca8a04,color:#0f172a;
+    classDef action   fill:#bbf7d0,stroke:#16a34a,color:#0f172a;
+    classDef terminal fill:#e9d5ff,stroke:#7c3aed,color:#0f172a;
+    classDef error    fill:#fecaca,stroke:#dc2626,color:#0f172a;
+    </div>
+
+    <h2>Examples</h2>
+    <div class="examples">
+
+        <!-- Example A: Consecutive holds -->
+        <div class="example-card">
+            <h3>A. Consecutive holds (cycles 2 &amp; 3)</h3>
+
+            <div class="sub">Option 1 — Keep Holds</div>
+            <div class="timeline">
+                <div class="cyc"><span class="ball current">1</span><span class="lbl">Current<br/>cycle 1</span></div>
+                <div class="conn"></div>
+                <div class="cyc"><span class="ball hold">2</span><span class="lbl">Hold<br/>cycle 2</span></div>
+                <div class="conn"></div>
+                <div class="cyc"><span class="ball hold">3</span><span class="lbl">Hold<br/>cycle 3</span></div>
+                <div class="conn"></div>
+                <div class="cyc"><span class="ball notice">4</span><span class="lbl">Notice<br/>cycle 4</span></div>
+                <div class="conn"></div>
+                <div class="cyc"><span class="ball ends"></span><span class="lbl">Ends</span></div>
+            </div>
+            <div class="note">Both holds run. Notice runs in cycle 4 (first active after the last hold).</div>
+
+            <hr class="divider" />
+
+            <div class="sub">Option 2 — Cancel &amp; Remove Holds</div>
+            <div class="timeline">
+                <div class="cyc"><span class="ball current">1</span><span class="lbl">Current<br/>cycle 1</span></div>
+                <div class="conn"></div>
+                <div class="cyc"><span class="ball notice">2</span><span class="lbl">Notice<br/>cycle 2</span></div>
+                <div class="conn"></div>
+                <div class="cyc"><span class="ball ends"></span><span class="lbl">Ends</span></div>
+            </div>
+            <div class="note">Holds removed. Notice runs in cycle 2.</div>
+        </div>
+
+        <!-- Example B: Non-consecutive holds -->
+        <div class="example-card">
+            <h3>B. Non-consecutive holds (cycles 3 &amp; 5)</h3>
+
+            <div class="sub">Option 1 — Keep Holds</div>
+            <div class="timeline">
+                <div class="cyc"><span class="ball current">1</span><span class="lbl">Current<br/>cycle 1</span></div>
+                <div class="conn"></div>
+                <div class="cyc"><span class="ball active">2</span><span class="lbl">Active<br/>cycle 2</span></div>
+                <div class="conn"></div>
+                <div class="cyc"><span class="ball hold">3</span><span class="lbl">Hold<br/>cycle 3</span></div>
+                <div class="conn"></div>
+                <div class="cyc"><span class="ball notice">4</span><span class="lbl">Notice<br/>cycle 4</span></div>
+                <div class="conn"></div>
+                <div class="cyc"><span class="ball ignored"></span><span class="lbl">Hold<br/>cycle 5<small>not considered</small></span></div>
+                <div class="conn"></div>
+                <div class="cyc"><span class="ball ends"></span><span class="lbl">Ends</span></div>
+            </div>
+            <div class="note highlight">
+                Notice runs in the first active cycle after current (cycle 4). The later hold in cycle 5 is <strong>not considered</strong>.
+            </div>
+
+            <hr class="divider" />
+
+            <div class="sub">Option 2 — Cancel &amp; Remove Holds</div>
+            <div class="timeline">
+                <div class="cyc"><span class="ball current">1</span><span class="lbl">Current<br/>cycle 1</span></div>
+                <div class="conn"></div>
+                <div class="cyc"><span class="ball notice">2</span><span class="lbl">Notice<br/>cycle 2</span></div>
+                <div class="conn"></div>
+                <div class="cyc"><span class="ball ends"></span><span class="lbl">Ends</span></div>
+            </div>
+            <div class="note">Holds removed. Notice runs in cycle 2.</div>
+        </div>
+    </div>
+
+    <div class="important">
+        💡 <strong>Important:</strong> max 2 holds at a time and max 2 holds per year.
+    </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+    mermaid.initialize({
+        startOnLoad: true,
+        theme: 'base',
+        themeVariables: {
+            primaryColor: '#cfe6ff',
+            primaryTextColor: '#0f172a',
+            primaryBorderColor: '#3b82f6',
+            lineColor: '#475569',
+            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+            fontSize: '12px'
+        },
+        flowchart: { htmlLabels: true, curve: 'linear' }
+    });
+</script>
+</body>
+</html>
